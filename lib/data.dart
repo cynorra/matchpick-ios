@@ -52,6 +52,14 @@ class Repository {
 
   static String _day(DateTime d) => d.toUtc().toIso8601String().substring(0, 10);
 
+  /// Matches still open for picks come first, soonest at the top; then the
+  /// started and finished ones, latest at the top.
+  static int _order(Match a, Match b, DateTime now) {
+    final closed = a.locked(now);
+    if (closed != b.locked(now)) return closed ? 1 : -1;
+    return closed ? b.kickoff.compareTo(a.kickoff) : a.kickoff.compareTo(b.kickoff);
+  }
+
   /// The newest daily bundle. Each one covers the next few days, and today's
   /// appears only once the sync job has run.
   Future<List<Match>> matches({DateTime? now}) async {
@@ -62,7 +70,7 @@ class Repository {
       if (list == null || list.isEmpty) continue;
       return [for (final m in list) Match.fromMap(Map<String, dynamic>.from(m as Map))]
         ..removeWhere((m) => m.kickoff.isBefore(today.subtract(const Duration(hours: 36))))
-        ..sort((a, b) => a.kickoff.compareTo(b.kickoff));
+        ..sort((a, b) => _order(a, b, today));
     }
     return [];
   }

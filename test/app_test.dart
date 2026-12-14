@@ -39,15 +39,15 @@ void main() {
   test('the latest bundle is used and a started match is closed', () async {
     final (_, model) = await setUpModel();
     final matches = await model.repository.matches();
-    expect(matches.map((m) => m.id), ['started', 'next']);
-    expect(matches.first.locked(DateTime.now()), isTrue);
-    expect(await model.pick(matches.first, '1'), isTrue);
+    expect(matches.map((m) => m.id), ['next', 'started']);
+    expect(matches.last.locked(DateTime.now()), isTrue);
+    expect(await model.pick(matches.last, '1'), isTrue);
     expect(model.picks, isEmpty);
   });
 
   test('a signed-in pick is stored once and can be changed', () async {
     final (db, model) = await setUpModel(auth: MockFirebaseAuth(signedIn: true, mockUser: MockUser(uid: 'u1234', email: 'a@b.c')));
-    final next = (await model.repository.matches()).last;
+    final next = (await model.repository.matches()).first;
     await model.pick(next, '1');
     await model.pick(next, 'X');
     final docs = (await db.collection('predictions').get()).docs;
@@ -96,7 +96,7 @@ void main() {
     await tester.pumpWidget(MatchPickApp(model));
     await tester.pumpAndSettle();
     expect(find.text('Home next'), findsOneWidget);
-    await tester.tap(find.widgetWithText(OutlinedButton, '2').last);
+    await tester.tap(find.widgetWithText(OutlinedButton, '2').first);
     await tester.pump();
     expect(model.picks, {'next': '2'});
   });
