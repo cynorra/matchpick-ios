@@ -164,6 +164,10 @@ class Repository {
     for (final doc in [...predictions.docs, ...posts.docs]) {
       await doc.reference.delete();
     }
+    final liked = await _db.collection('feed_posts').where('likedBy', arrayContains: uid).get();
+    for (final doc in liked.docs) {
+      await like(doc.id, uid, false);
+    }
     await _db.collection('users').doc(uid).delete();
   }
 }

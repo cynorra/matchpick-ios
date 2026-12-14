@@ -64,6 +64,23 @@ void main() {
     expect(profile['totalPoints'], 0);
   });
 
+  test('deleting the account removes picks, posts, likes and the profile', () async {
+    final (db, model) = await setUpModel();
+    final repo = model.repository;
+    await repo.ensureProfile('me', 'Me');
+    await repo.savePrediction('me', 'next', '1', isNew: true);
+    await repo.publish('me', 'Me', 'my post');
+    await repo.publish('you', 'You', 'their post');
+    final theirs = (await db.collection('feed_posts').where('authorId', isEqualTo: 'you').get()).docs.single.id;
+    await repo.like(theirs, 'me', true);
+    await repo.deleteAll('me');
+    expect((await db.collection('predictions').get()).docs, isEmpty);
+    expect((await db.collection('users').get()).docs, isEmpty);
+    final left = (await db.collection('feed_posts').get()).docs.single;
+    expect(left['likedBy'], isEmpty);
+    expect(left['likesCount'], 0);
+  });
+
   test('moderation', () {
     expect(moderate('Great match tonight'), isNull);
     expect(moderate('siktir git'), 'mod_words');
