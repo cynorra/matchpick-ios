@@ -8,6 +8,7 @@ import 'ads.dart';
 import 'app.dart';
 import 'data.dart';
 import 'model.dart';
+import 'shots.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -15,6 +16,17 @@ Future<void> main() async {
   await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
   await initializeDateFormatting();
   final model = Model(await SharedPreferences.getInstance(), Repository(), Account());
+  if (screenshotMode) {
+    await model.setLanguage(shotLanguage == 'tr' ? 'tr' : 'en');
+    if (shot == 'mine') {
+      // Sample picks of a guest, kept on the simulator only.
+      final upcoming = (await model.repository.matches()).where((m) => !m.locked(DateTime.now())).take(3).toList();
+      for (var i = 0; i < upcoming.length; i++) {
+        await model.pick(upcoming[i], const ['1', 'X', '2'][i]);
+      }
+    }
+  }
   runApp(MatchPickApp(model));
+  if (screenshotMode) return;
   WidgetsBinding.instance.addPostFrameCallback((_) => Ads.initialize());
 }

@@ -4,6 +4,7 @@ import 'screens/community.dart';
 import 'screens/matches.dart';
 import 'screens/profile.dart';
 import 'screens/ranks.dart';
+import 'shots.dart';
 import 'strings.dart';
 import 'theme.dart';
 
@@ -31,7 +32,7 @@ class Home extends StatefulWidget {
 }
 
 class _HomeState extends State<Home> {
-  int _tab = 0;
+  int _tab = shot == 'profile' ? 3 : 0;
 
   @override
   Widget build(BuildContext context) {

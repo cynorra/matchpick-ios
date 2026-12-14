@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 import '../ads.dart';
 import '../data.dart';
 import '../model.dart';
+import '../shots.dart';
 import '../strings.dart';
 import '../theme.dart';
 
@@ -15,7 +16,7 @@ class MatchesScreen extends StatefulWidget {
 
 class _MatchesScreenState extends State<MatchesScreen> {
   late Future<List<Match>> _matches = widget.model.repository.matches();
-  String _filter = 'all';
+  String _filter = shot == 'mine' ? 'mine' : 'all';
 
   Future<void> _reload() async {
     final next = widget.model.repository.matches();
