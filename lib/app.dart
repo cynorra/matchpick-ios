@@ -7,6 +7,8 @@ import 'screens/ranks.dart';
 import 'shots.dart';
 import 'strings.dart';
 import 'theme.dart';
+import 'widgets/fx.dart';
+import 'widgets/nav.dart';
 
 class MatchPickApp extends StatelessWidget {
   const MatchPickApp(this.model, {super.key});
@@ -37,18 +39,41 @@ class _HomeState extends State<Home> {
   @override
   Widget build(BuildContext context) {
     final m = widget.model;
-    final screens = <Widget>[MatchesScreen(m), CommunityScreen(m), RanksScreen(m), ProfileScreen(m)];
+    final screen = switch (_tab) {
+      0 => MatchesScreen(m),
+      1 => CommunityScreen(m),
+      2 => RanksScreen(m),
+      _ => ProfileScreen(m),
+    };
     return Scaffold(
-      body: SafeArea(bottom: false, child: screens[_tab]),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _tab,
-        onDestinationSelected: (i) => setState(() => _tab = i),
-        destinations: [
-          NavigationDestination(icon: const Icon(Icons.sports_soccer), label: t('nav_matches')),
-          NavigationDestination(icon: const Icon(Icons.forum_outlined), label: t('nav_community')),
-          NavigationDestination(icon: const Icon(Icons.emoji_events_outlined), label: t('nav_ranks')),
-          NavigationDestination(icon: const Icon(Icons.person_outline), label: t('nav_profile')),
-        ],
+      body: Backdrop(
+        child: SafeArea(
+          bottom: false,
+          child: AnimatedSwitcher(
+            duration: const Duration(milliseconds: 340),
+            switchInCurve: Curves.easeOutCubic,
+            switchOutCurve: Curves.easeInCubic,
+            // The old screen leaves first, so two screens never overlap.
+            transitionBuilder: (child, animation) => FadeTransition(
+              opacity: CurvedAnimation(parent: animation, curve: const Interval(0.45, 1)),
+              child: ScaleTransition(scale: Tween(begin: 0.97, end: 1.0).animate(animation), child: child),
+            ),
+            child: KeyedSubtree(key: ValueKey(_tab), child: screen),
+          ),
+        ),
+      ),
+      bottomNavigationBar: ColoredBox(
+        color: ink,
+        child: NavBar(
+          index: _tab,
+          onSelected: (i) => setState(() => _tab = i),
+          items: [
+            (Icons.sports_soccer_outlined, Icons.sports_soccer, t('nav_matches')),
+            (Icons.forum_outlined, Icons.forum_rounded, t('nav_community')),
+            (Icons.emoji_events_outlined, Icons.emoji_events_rounded, t('nav_ranks')),
+            (Icons.person_outline_rounded, Icons.person_rounded, t('nav_profile')),
+          ],
+        ),
       ),
     );
   }

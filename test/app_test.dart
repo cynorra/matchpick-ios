@@ -8,6 +8,7 @@ import 'package:matchpick/app.dart';
 import 'package:matchpick/data.dart';
 import 'package:matchpick/model.dart';
 import 'package:matchpick/moderation.dart';
+import 'package:matchpick/widgets/fx.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 Map<String, dynamic> fixture(String id, DateTime at, {String status = 'SCHEDULED'}) => {
@@ -34,7 +35,10 @@ Future<(FakeFirebaseFirestore, Model)> setUpModel({MockFirebaseAuth? auth}) asyn
 }
 
 void main() {
-  setUpAll(() => initializeDateFormatting());
+  setUpAll(() {
+    ambientMotion = false;
+    return initializeDateFormatting();
+  });
 
   test('the latest bundle is used and a started match is closed', () async {
     final (_, model) = await setUpModel();
@@ -96,8 +100,10 @@ void main() {
     await tester.pumpWidget(MatchPickApp(model));
     await tester.pumpAndSettle();
     expect(find.text('Home next'), findsOneWidget);
-    await tester.tap(find.widgetWithText(OutlinedButton, '2').first);
-    await tester.pump();
+    await tester.ensureVisible(find.byKey(const ValueKey('pick_next_2')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('pick_next_2')));
+    await tester.pumpAndSettle();
     expect(model.picks, {'next': '2'});
   });
 }

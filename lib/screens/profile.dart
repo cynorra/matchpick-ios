@@ -7,6 +7,8 @@ import '../model.dart';
 import '../reminders.dart';
 import '../strings.dart';
 import '../theme.dart';
+import '../widgets/crest.dart';
+import '../widgets/fx.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen(this.model, {super.key});
@@ -45,9 +47,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     }
   }
 
-  void _say(String key) => ScaffoldMessenger.of(context)
-    ..clearSnackBars()
-    ..showSnackBar(SnackBar(content: Text(t(key))));
+  void _say(String key) => toast(context, t(key));
 
   Future<void> _run(Future<void> Function() action, String failure) async {
     setState(() => _busy = true);
@@ -67,18 +67,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
       }, 'sign_in_failed');
 
   Future<void> _delete() async {
-    final sure = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(t('delete_account')),
-        content: Text(t('delete_body')),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: Text(t('cancel'))),
-          TextButton(onPressed: () => Navigator.pop(context, true), child: Text(t('delete'))),
-        ],
-      ),
-    );
-    if (sure != true) return;
+    final sure = await confirm(context,
+        title: t('delete_account'), body: t('delete_body'), yes: t('delete'), no: t('cancel'), danger: true);
+    if (!sure) return;
     await _run(() async {
       await model.account.delete(model.repository.deleteAll);
       await model.clearPicks();
@@ -98,90 +89,172 @@ class _ProfileScreenState extends State<ProfileScreen> {
     if (mounted) setState(() {});
   }
 
+  Widget _row(IconData icon, String label, {Widget? trailing, VoidCallback? onTap}) => Pressable(
+        scale: 0.98,
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 10),
+          child: Row(children: [
+            Container(
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(color: accentSoft, borderRadius: BorderRadius.circular(12)),
+              child: Icon(icon, size: 19, color: accent),
+            ),
+            const SizedBox(width: 12),
+            Expanded(child: Text(label, style: const TextStyle(fontWeight: FontWeight.w600))),
+            trailing ?? const Icon(Icons.chevron_right_rounded, color: paperFaint),
+          ]),
+        ),
+      );
+
   @override
   Widget build(BuildContext context) {
     final signedIn = model.uid != null;
-    return ListView(padding: const EdgeInsets.all(20), children: [
-      PageTitle(model.playerName),
-      if (!signedIn) ...[
-        Text(t('sign_in_why'), style: const TextStyle(color: paperDim)),
-        const SizedBox(height: 14),
-        FilledButton.icon(
-            onPressed: _busy ? null : () => _signIn(model.account.signInWithApple),
-            icon: const Icon(Icons.apple),
-            label: Text(t('sign_in_apple'))),
-        const SizedBox(height: 10),
-        OutlinedButton(
-            onPressed: _busy ? null : () => _signIn(model.account.signInWithGoogle),
-            child: Text(t('sign_in_google'))),
-        const SizedBox(height: 18),
-      ],
-      Row(children: [
-        _Stat('${_player?.points ?? 0}', t('total_points')),
-        _Stat('${_player?.streak ?? 0}', t('streak')),
-        _Stat('${model.picks.length}', t('picks_count')),
-      ]),
-      const SizedBox(height: 16),
-      SwitchListTile(
-          contentPadding: EdgeInsets.zero,
-          title: Text(t('reminder')),
-          value: model.prefs.getBool('reminder') ?? false,
-          onChanged: _reminder),
-      ListTile(
-        contentPadding: EdgeInsets.zero,
-        title: Text(t('language')),
-        trailing: SegmentedButton<String>(
-          segments: const [ButtonSegment(value: 'en', label: Text('EN')), ButtonSegment(value: 'tr', label: Text('TR'))],
-          selected: {languageCode},
-          onSelectionChanged: (s) => model.setLanguage(s.first),
-        ),
-      ),
-      ListTile(
-          contentPadding: EdgeInsets.zero,
-          title: Text(t('privacy')),
-          onTap: () => launchUrl(Uri.parse(privacyUrl), mode: LaunchMode.externalApplication)),
-      ListTile(contentPadding: EdgeInsets.zero, title: Text(t('ad_privacy')), onTap: Ads.showPrivacyOptions),
-      if (signedIn) ...[
-        const SizedBox(height: 8),
-        Text(t('history'), style: serif(20)),
-        const SizedBox(height: 8),
-        if (_history.isEmpty) Text(t('history_empty'), style: const TextStyle(color: paperDim)),
-        for (final p in _history.take(30))
-          Panel(
-            child: Row(children: [
-              Expanded(child: Text('${model.labels[p.matchId] ?? p.matchId}  ·  ${p.pick}')),
-              Text(t('status_${p.status}'),
-                  style: TextStyle(color: p.status == 'WON' ? ok : (p.status == 'LOST' ? bad : paperDim))),
+    return ListView(
+        physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
+        padding: const EdgeInsets.fromLTRB(18, 10, 18, 20),
+        children: [
+          Appear(
+            child: Column(children: [
+              Container(
+                padding: const EdgeInsets.all(3),
+                decoration: const BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: accentGradient,
+                    boxShadow: [BoxShadow(color: Color(0x6619E6A5), blurRadius: 30, spreadRadius: -6)]),
+                child: Avatar(model.playerName, size: 84),
+              ),
+              const SizedBox(height: 12),
+              Text(model.playerName, textAlign: TextAlign.center, style: display(26)),
+              const SizedBox(height: 18),
             ]),
           ),
-        const SizedBox(height: 12),
-        OutlinedButton(
-            onPressed: _busy
-                ? null
-                : () => _run(() async {
-                      await model.account.signOut();
-                      await model.clearPicks();
-                      _player = null;
-                      _history = [];
-                    }, 'sign_in_failed'),
-            child: Text(t('sign_out'))),
-        TextButton(
-            onPressed: _busy ? null : _delete,
-            child: Text(t('delete_account'), style: const TextStyle(color: bad))),
-      ],
-    ]);
+          Appear(
+            order: 1,
+            child: Row(children: [
+              _Stat(Icons.star_rounded, gold, _player?.points ?? 0, t('total_points')),
+              const SizedBox(width: 10),
+              _Stat(Icons.local_fire_department_rounded, const Color(0xFFFF8A3D), _player?.streak ?? 0, t('streak')),
+              const SizedBox(width: 10),
+              _Stat(Icons.sports_soccer, accent, model.picks.length, t('picks_count')),
+            ]),
+          ),
+          if (!signedIn)
+            Appear(
+              order: 2,
+              child: Glass(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  Text(t('sign_in_why'),
+                      textAlign: TextAlign.center, style: const TextStyle(color: paperDim, height: 1.45)),
+                  const SizedBox(height: 16),
+                  AppButton(t('sign_in_apple'),
+                      icon: Icons.apple,
+                      tone: ButtonTone.light,
+                      onTap: _busy ? null : () => _signIn(model.account.signInWithApple)),
+                  const SizedBox(height: 10),
+                  AppButton(t('sign_in_google'),
+                      tone: ButtonTone.ghost, onTap: _busy ? null : () => _signIn(model.account.signInWithGoogle)),
+                ]),
+              ),
+            ),
+          Appear(
+            order: 3,
+            child: Glass(
+              padding: const EdgeInsets.fromLTRB(16, 14, 12, 8),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(t('settings'), style: caps),
+                const SizedBox(height: 4),
+                _row(Icons.notifications_active_rounded, t('reminder'),
+                    trailing: Switch.adaptive(
+                        value: model.prefs.getBool('reminder') ?? false,
+                        activeTrackColor: accent,
+                        onChanged: _reminder)),
+                _row(Icons.translate_rounded, t('language'),
+                    trailing: SizedBox(
+                        width: 126,
+                        child: Chips(
+                        entries: const {'en': 'EN', 'tr': 'TR'},
+                        selected: languageCode,
+                        onSelected: model.setLanguage))),
+                _row(Icons.shield_outlined, t('privacy'),
+                    onTap: () => launchUrl(Uri.parse(privacyUrl), mode: LaunchMode.externalApplication)),
+                _row(Icons.tune_rounded, t('ad_privacy'), onTap: Ads.showPrivacyOptions),
+              ]),
+            ),
+          ),
+          if (signedIn) ...[
+            const SizedBox(height: 8),
+            Text(t('history'), style: display(20)),
+            const SizedBox(height: 12),
+            if (_history.isEmpty) Glass(child: Text(t('history_empty'), style: const TextStyle(color: paperDim))),
+            for (final (i, p) in _history.take(30).indexed)
+              Appear(
+                order: i + 4,
+                child: Glass(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                  child: Row(children: [
+                    Container(
+                      width: 36,
+                      height: 36,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(gradient: accentGradient, borderRadius: BorderRadius.circular(12)),
+                      child: Text(p.pick, style: display(16, color: accentOn)),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                        child: Text(model.labels[p.matchId] ?? p.matchId,
+                            style: const TextStyle(fontWeight: FontWeight.w600))),
+                    const SizedBox(width: 8),
+                    Text(t('status_${p.status}'),
+                        style: TextStyle(
+                            fontWeight: FontWeight.w800,
+                            fontSize: 12,
+                            color: p.status == 'WON' ? ok : (p.status == 'LOST' ? bad : paperDim))),
+                  ]),
+                ),
+              ),
+            const SizedBox(height: 4),
+            AppButton(t('sign_out'),
+                icon: Icons.logout_rounded,
+                tone: ButtonTone.ghost,
+                onTap: _busy
+                    ? null
+                    : () => _run(() async {
+                          await model.account.signOut();
+                          await model.clearPicks();
+                          _player = null;
+                          _history = [];
+                        }, 'sign_in_failed')),
+            const SizedBox(height: 10),
+            AppButton(t('delete_account'),
+                icon: Icons.delete_outline_rounded, tone: ButtonTone.danger, onTap: _busy ? null : _delete),
+          ],
+        ]);
   }
 }
 
 class _Stat extends StatelessWidget {
-  const _Stat(this.value, this.label);
-  final String value, label;
+  const _Stat(this.icon, this.color, this.value, this.label);
+  final IconData icon;
+  final Color color;
+  final int value;
+  final String label;
 
   @override
   Widget build(BuildContext context) => Expanded(
-        child: Column(children: [
-          Text(value, style: serif(26, color: accent)),
-          Text(label, style: const TextStyle(color: paperDim, fontSize: 12)),
-        ]),
+        child: Glass(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 14),
+          child: Column(children: [
+            Icon(icon, color: color, size: 22),
+            const SizedBox(height: 6),
+            CountUp(value, style: display(24)),
+            const SizedBox(height: 2),
+            Text(label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(color: paperDim, fontSize: 11.5)),
+          ]),
+        ),
       );
 }
