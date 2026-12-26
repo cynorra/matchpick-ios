@@ -7,6 +7,7 @@ const _bannerId = 'ca-app-pub-4674211063760769/3746704005';
 /// An AdMob banner, after consent where it is required.
 class Ads {
   static final ready = ValueNotifier(false);
+  static bool privacyOptionsRequired = false;
 
   static Future<void> initialize() async {
     try {
@@ -20,6 +21,8 @@ class Ads {
         (_) => done.complete(),
       );
       await done.future;
+      privacyOptionsRequired = await ConsentInformation.instance.getPrivacyOptionsRequirementStatus() ==
+          PrivacyOptionsRequirementStatus.required;
       await MobileAds.instance.initialize();
       ready.value = true;
     } catch (e) {

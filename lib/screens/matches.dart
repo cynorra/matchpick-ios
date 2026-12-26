@@ -1,9 +1,11 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import '../ads.dart';
 import '../data.dart';
+import '../leagues.dart';
 import '../model.dart';
 import '../shots.dart';
 import '../strings.dart';
@@ -19,9 +21,85 @@ class MatchesScreen extends StatefulWidget {
 }
 
 class _MatchesScreenState extends State<MatchesScreen> {
+  late final AppLifecycleListener _lifecycle = AppLifecycleListener(onResume: _reload);
+  Timer? _clock;
+
+  String? get _country => WidgetsBinding.instance.platformDispatcher.locale.countryCode;
+
+  @override
+  void initState() {
+    super.initState();
+    _lifecycle;
+    // Moves a match that has just kicked off out of "next up".
+    _clock = Timer.periodic(const Duration(seconds: 30), (_) => setState(() {}));
+  }
+
+  @override
+  void dispose() {
+    _clock?.cancel();
+    _lifecycle.dispose();
+    super.dispose();
+  }
+
+  /// The stored choice, else the league of the device's country.
+  String _current(List<Match> all) {
+    if (_filter != null) return _filter!;
+    final saved = widget.model.prefs.getString('league');
+    if (saved != null) return saved;
+    final home = leagues.where((l) => l.country == _country).map((l) => l.id).firstOrNull;
+    return all.any((m) => m.leagueId == home) ? home! : 'all';
+  }
+
+  void _select(String key) {
+    if (key == 'picker') {
+      _openPicker();
+      return;
+    }
+    if (key != 'mine') widget.model.prefs.setString('league', key);
+    setState(() => _filter = key);
+  }
+
+  Future<void> _openPicker() async {
+    final all = await _matches.catchError((_) => <Match>[]);
+    if (!mounted) return;
+    final now = DateTime.now();
+    final chosen = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: surfaceHigh,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (context) => SizedBox(
+        height: MediaQuery.sizeOf(context).height * 0.75,
+        child: ListView(children: [
+          ListTile(title: Text(t('all')), onTap: () => Navigator.pop(context, 'all')),
+          for (final region in regions(_country)) ...[
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+              child: Text(regionName(region).toUpperCase(), style: caps.copyWith(color: accent)),
+            ),
+            for (final league in leagues.where((l) => l.region == region))
+              Builder(builder: (context) {
+                final next = all.where((m) => m.leagueId == league.id && !m.locked(now)).firstOrNull;
+                return ListTile(
+                  title: Text(league.name),
+                  subtitle: Text(
+                      next == null
+                          ? t('no_upcoming')
+                          : t('next_match_on', [DateFormat('d MMM', languageCode).format(next.kickoff)]),
+                      style: const TextStyle(color: paperFaint, fontSize: 12)),
+                  onTap: () => Navigator.pop(context, league.id),
+                );
+              }),
+          ],
+        ]),
+      ),
+    );
+    if (chosen != null && mounted) _select(chosen);
+  }
+
   late Future<List<Match>> _matches = widget.model.repository.matches();
   late Future<Player?> _player = _loadPlayer();
-  String _filter = shot == 'mine' ? 'mine' : 'all';
+  String? _filter = shot == 'mine' ? 'mine' : null;
 
   Future<Player?> _loadPlayer() async {
     final uid = widget.model.uid;
@@ -58,12 +136,12 @@ class _MatchesScreenState extends State<MatchesScreen> {
             builder: (context, snap) {
               final all = snap.data ?? const <Match>[];
               final now = DateTime.now();
-              final leagues = {for (final m in all) m.leagueId: m.league};
+              final filter = _current(all);
               final shown = all
-                  .where((m) => switch (_filter) {
+                  .where((m) => switch (filter) {
                         'all' => true,
                         'mine' => widget.model.picks.containsKey(m.id),
-                        _ => m.leagueId == _filter,
+                        _ => m.leagueId == filter,
                       })
                   .toList();
               final open = all.where((m) => !m.locked(now)).toList();
@@ -91,9 +169,14 @@ class _MatchesScreenState extends State<MatchesScreen> {
                       Appear(
                         order: 2,
                         child: Chips(
-                            entries: {'all': t('all'), 'mine': t('my_picks'), ...leagues},
-                            selected: _filter,
-                            onSelected: (key) => setState(() => _filter = key)),
+                            entries: {
+                              'picker': '${t('leagues')}  ▾',
+                              if (filter != 'all' && filter != 'mine') filter: leagueName(filter),
+                              'all': t('all'),
+                              'mine': t('my_picks'),
+                            },
+                            selected: filter,
+                            onSelected: _select),
                       ),
                       const SizedBox(height: 18),
                       if (snap.connectionState != ConnectionState.done && !snap.hasData)
@@ -116,7 +199,7 @@ class _MatchesScreenState extends State<MatchesScreen> {
                             ])),
                       for (final (i, match) in shown.indexed)
                         Appear(
-                          key: ValueKey('$_filter/${match.id}'),
+                          key: ValueKey('$filter/${match.id}'),
                           order: i + 3,
                           child: MatchCard(match, widget.model.picks[match.id], _pick,
                               featured: i == 0 && !match.locked(now)),
